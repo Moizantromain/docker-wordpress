@@ -1,0 +1,67 @@
+version: '3.9'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: wp_db_${COMPOSE_PROJECT_NAME}
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ALLOW_EMPTY_PASSWORD: "no"
+      MYSQL_SSL_CA: "" # désactive l’obligation TLS
+    volumes:
+      - ./data/db:/var/lib/mysql
+    ports:
+      - "3306:3306"
+
+  wordpress:
+    build: .
+    container_name: wp_site_${COMPOSE_PROJECT_NAME}
+    depends_on:
+      - db
+    restart: always
+    ports:
+      - "${WORDPRESS_PORT}:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE}
+      WORDPRESS_DB_USER: ${MYSQL_USER}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD}
+      WORDPRESS_TABLE_PREFIX: ${WORDPRESS_TABLE_PREFIX}
+    volumes:
+      - ./certus:/var/www/html
+      - ./data/uploads:/var/www/html/wp-content/uploads
+
+  wpcli:
+    image: wordpress:cli
+    container_name: wp_cli_${COMPOSE_PROJECT_NAME}
+    depends_on:
+      - db
+      - wordpress
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE}
+      WORDPRESS_DB_USER: ${MYSQL_USER}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD}
+    working_dir: /var/www/html
+    volumes:
+      - ./certus:/var/www/html
+      - ./data/uploads:/var/www/html/wp-content/uploads
+      - ./data/db:/var/lib/mysql
+      - ./data:/data
+    entrypoint: wp
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: wp_phpmyadmin_${COMPOSE_PROJECT_NAME}
+    restart: always
+    depends_on:
+      - db
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
